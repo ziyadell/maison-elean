@@ -81,6 +81,8 @@ export class Experience {
   signature = [0, 0, 0, 0, 0, 0, 0, 0]
   paused = false
   ready = false
+  /** the bottle and its thread can be drawn */
+  glass: Promise<void> = Promise.resolve(); glassReady = false
   private turned = 0
   listener: Listener = {}
   frozen = false
@@ -111,10 +113,10 @@ export class Experience {
     this.threadF.u.uNear.value = 0.02; this.threadF.u.uFarZ.value = 30
   }
 
-  async load(base: string, progress: (v: number) => void) {
+  async load(base: string, progress: (v: number) => void, whole = true) {
     const loader = new THREE.TextureLoader()
     let done = 0
-    const total = 6, tick = <T,>(p: Promise<T>) => p.then((v) => { progress(++done / total); return v })
+    const total = 5, tick = <T,>(p: Promise<T>) => p.then((v) => { progress(++done / total); return v })
     const load = async (key: string, file: string, mip = true) => {
       const t = await loader.loadAsync(base + 'assets/' + file)
       t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = mip; t.minFilter = mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter
@@ -122,20 +124,31 @@ export class Experience {
       this.shared[key].value = t
     }
     const q = [{ bounces: 6, steps: 20, cloth: 0.6 }, { bounces: 7, steps: 24, cloth: 0.85 }, { bounces: 8, steps: 34, cloth: 1 }][this.tier]
+    // on a phone the flower gets the whole connection first
+    const early = this.light && !whole ? null : this.studio.load(base, q); early?.catch(() => {})
     await Promise.all([
-      tick(load('uInk', 'ink.webp')), tick(load('uStroke', 'time.webp', false)), tick(load('uField', 'field.png')),
-      tick(this.studio.load(base, q)), tick(this.flora.load(base, this.light ? 0.6 : 1)),
+      tick(load('uInk', this.light ? 'ink-small.webp' : 'ink.webp')), tick(load('uStroke', 'time.webp', false)), tick(load('uField', 'field.png')),
+      tick(this.flora.load(base, this.light ? 0.6 : 1)),
     ])
     this.compose()
     if (!this.calm) this.embers = new Embers(this.shared.uInk.value.image, this.shared.uStroke.value.image, this.light ? 0.4 : 1)
-    this.studio.bakeFace(this.renderer)
     this.flora.dry(this.renderer)
     this.flora.bake(this.renderer, this.light ? 1024 : 2048)
     this.resize()
     this.bindTargets()
     // compile without blocking the page
     this.camS.layers.enable(PRODUCT)
-    await Promise.all([this.renderer.compileAsync(this.studio.scene, this.camS), this.renderer.compileAsync(this.flora.scene, this.camF), this.renderer.compileAsync(this.threadS.scene, this.camS)])
+    // what the opening needs comes first. The glass takes longest, so it is prepared while the flower is drawn
+    const r = this.renderer
+    await Promise.all([r.compileAsync(this.flora.scene, this.camF), this.post.compile(r), this.embers?.compile(r, this.camF)])
+    this.glass = (early ?? this.studio.load(base, q)).then(async () => {
+      this.studio.bakeFace(r); this.bindTargets()
+      await Promise.all([r.compileAsync(this.studio.scene, this.camS), r.compileAsync(this.threadS.scene, this.camS)])
+      this.glassReady = true
+      // phones start with a small drawing and get the full one while the opening plays
+      if (this.light) { const small = this.shared.uInk.value; void load('uInk', 'ink.webp').then(() => small?.dispose()).catch(() => {}) }
+    })
+    if (whole) await this.glass
     progress(1)
     this.ready = true
   }
@@ -185,7 +198,7 @@ export class Experience {
 
   resize() {
     const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight
-    this.dpr = Math.min(devicePixelRatio || 1, this.light ? 1.6 : 2)
+    this.dpr = Math.min(devicePixelRatio || 1, this.light ? 2.25 : 2)
     // the picture is always as sharp as the screen, only the number of rays adapts
     this.size.set(w, h)
     const k = Math.min(this.dpr, Math.sqrt(([1.9e6, 2.4e6, 4.6e6][this.tier] * this.thin) / (w * h)))
@@ -472,18 +485,19 @@ export class Experience {
   stop() { cancelAnimationFrame(this.raf) }
   /** gives up rays before it gives up fluidity, and never traces less than half of the picture's width */
   private govern(raw: number) {
-    if (this.frozen || raw > 200) return
-    this.ms += (raw - this.ms) * 0.06; this.calmFor += raw; this.sinceBack += raw
-    if (++this.frames < 40) return
+    if (this.frozen || raw > 900) return
+    raw = Math.min(raw, 160)
+    this.ms += (raw - this.ms) * (this.light ? 0.14 : 0.06); this.calmFor += raw; this.sinceBack += raw
+    this.frames += this.ms > 45 ? 4 : this.light ? 1.6 : 1; if (this.frames < 40) return
     const slow = this.tier === 2 ? 21.5 : 25, next = () => { this.frames = 0; this.ms = 16; this.calmFor = 0 }
     if (this.ms > slow && this.scale > this.floor) {
-      this.scale = Math.max(this.floor, this.scale * Math.max(0.78, Math.min(0.93, Math.sqrt((slow * 0.82) / this.ms))))
+      this.scale = Math.max(this.floor, this.scale * Math.max(this.light ? 0.66 : 0.78, Math.min(0.93, Math.sqrt((slow * 0.82) / this.ms))))
       if (this.calmFor < 9000) this.patience = Math.min(90000, this.patience * 2) // the last step up was too much
       next(); this.applyScale()
-    } else if (this.ms > 34 && this.thin > 0.52) {
+    } else if (this.ms > 34 && this.thin > (this.light ? 0.34 : 0.52)) {
       // a very modest chip, and not only for a moment. the picture itself becomes lighter
-      const long = ++this.heavy > 3; next()
-      if (long) { this.heavy = 0; this.thin *= 0.8; if (this.sinceBack < 15000) this.patience = Math.min(90000, this.patience * 2); this.resize(); this.frame(0) }
+      this.ms0 = this.ms; const long = (this.heavy += this.ms > 50 ? 2 : 1) > (this.light ? 1 : 3); next()
+      if (long) { this.heavy = 0; this.thin *= this.light && this.ms0 > 50 ? 0.64 : 0.8; if (this.sinceBack < 15000) this.patience = Math.min(90000, this.patience * 2); this.resize(); this.frame(0) }
     } else if (this.ms < 26 && this.thin < 1 && this.calmFor > this.patience) {
       // whatever slowed the computer has passed, the full picture returns first
       this.thin = Math.min(1, this.thin / 0.8); if (this.thin > 0.99) this.thin = 1
@@ -492,7 +506,7 @@ export class Experience {
       this.scale = Math.min(1, this.scale * 1.12); next(); this.applyScale()
     } else if (this.ms < 30) this.heavy = 0
   }
-  private heavy = 0; private sinceBack = 1e9; private calmFor = 0; private patience = 5000
+  private heavy = 0; private ms0 = 0; private sinceBack = 1e9; private calmFor = 0; private patience = 5000
   get stats() { return { out: this.out.toArray(), ms: +this.ms.toFixed(1), scale: +(this.maxScale * this.scale).toFixed(2), w: this.post.w, h: this.post.h, calls: this.renderer.info.render.calls, tris: this.renderer.info.render.triangles } }
 
   /** a still of the finale at print proportions, holding the visitor's own line */

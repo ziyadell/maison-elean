@@ -250,6 +250,12 @@ export class Post {
     this.mips = [2, 4, 8, 16, 32].map((k) => new RT(...s(k), flat))
   }
 
+  /** Prepares every pass, so the first frame does not have to wait for them. */
+  compile(r: THREE.WebGLRenderer) {
+    const all = new THREE.Scene()
+    for (const m of Object.values(this.m)) { const q = new THREE.Mesh(this.quad.geometry, m); q.frustumCulled = false; all.add(q) }
+    return r.compileAsync(all, this.cam)
+  }
   private draw(r: THREE.WebGLRenderer, name: string, to: THREE.WebGLRenderTarget | null) { this.quad.material = this.m[name]; r.setRenderTarget(to); r.render(this.scene, this.cam) }
 
   /** titles that belong to the picture, so light spills from them too */

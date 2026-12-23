@@ -35,6 +35,7 @@ Everything in the GIF is drawn live in the browser. There is no video on the sit
 - **GSAP and Lenis** for timing and smooth scrolling
 - The picture is drawn at a lower resolution and rebuilt sharp over several frames, so it also runs on built-in laptop graphics
 - Resolution adjusts itself to the speed of the device
+- The opening starts while the bottle is still being prepared behind it, and phones download a smaller first set of files
 - Visitors who prefer reduced motion get a calmer version, and devices without WebGL get still images of every chapter
 
 ## Run it on your computer

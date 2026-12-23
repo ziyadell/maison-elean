@@ -31,6 +31,8 @@ export function buildOpening(x: Experience, on: (cue: keyof typeof cues) => void
     .set(i, { on: 0 }, 10.22)
     .to(i, { thread: 1, duration: 2.0, ease: 'power2.inOut' }, 10.0)
     .to(i, { word: 1, duration: 1.9, ease: 'power1.inOut' }, 10.3)
+  // a slow device stays with the flower until the bottle can be drawn
+  tl.call(() => { if (!x.glassReady) { tl.pause(); x.glass.then(() => tl.resume(), () => {}) } }, undefined, 8.2)
   for (const k of Object.keys(cues) as (keyof typeof cues)[]) tl.call(on, [k], cues[k])
   return tl
 }

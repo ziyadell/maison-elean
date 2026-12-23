@@ -47,6 +47,7 @@ export class Embers {
     }
     this.comet = new Sparks(c, h, 0.05)
   }
+  compile(r: THREE.WebGLRenderer, cam: THREE.Camera) { return Promise.all([this.ember, this.burst, this.comet].map((s) => r.compileAsync(s.scene, cam))) }
   draw(r: THREE.WebGLRenderer, cam: THREE.Camera, height: number, t: number, focus: number, aperture: number) {
     const go = (s: Sparks, size: number, gain: number) => { const u = s.u; u.uT.value = t; u.uH.value = height; u.uFocus.value = focus; u.uAperture.value = aperture * 0.55; u.uSize.value = size; u.uGain.value = gain; r.render(s.scene, cam) }
     if (t > STRIKE && t < 7.6) go(this.burst, t < 4 ? 0.85 : 1.5, t < 4 ? 0.6 : 0.85)

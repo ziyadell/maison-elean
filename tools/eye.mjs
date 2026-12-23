@@ -1,5 +1,5 @@
 // Opens the site in a separate headless Edge on the dedicated graphics card and runs a list of steps.
-// node tools/eye.mjs <url> <width> <height> <outDir> <steps.json> [--mobile] [--calm] [--nogl]
+// node tools/eye.mjs <url> <width> <height> <outDir> <steps.json> [--mobile] [--calm] [--nogl] [--net=9,170]
 import { spawn } from 'node:child_process'
 import { mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
 const [url, W, H, out, file, ...flags] = process.argv.slice(2), has = (f) => flags.includes(f)
@@ -19,6 +19,8 @@ try {
   ws = new WebSocket(tab.webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r))
   ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) { const w = wait.get(d.id); wait.delete(d.id); d.error ? w.no(new Error(d.error.message)) : w.ok(d.result) } else if (d.method === 'Runtime.exceptionThrown') log.push('EXC ' + (d.params.exceptionDetails.exception?.description ?? d.params.exceptionDetails.text).slice(0, 300)); else if (d.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(d.params.type)) log.push(d.params.type + ' ' + d.params.args.map((a) => a.value ?? a.description).join(' ').slice(0, 700)); else if (d.method === 'Network.responseReceived' && d.params.response.status >= 400) log.push(d.params.response.status + ' ' + d.params.response.url) }
   await call('Runtime.enable'); await call('Page.enable'); if (!has('--quiet')) await call('Network.enable') // it keeps a copy of everything sent
+  const net = flags.find((f) => f.startsWith('--net='))?.slice(6).split(',').map(Number) // megabits a second, delay in ms
+  if (net) await call('Network.emulateNetworkConditions', { offline: false, latency: net[1], downloadThroughput: net[0] * 125000, uploadThroughput: net[0] * 60000 })
   const mobile = has('--mobile')
   await call('Emulation.setDeviceMetricsOverride', { width: +W, height: +H, deviceScaleFactor: mobile ? 2.5 : 1, mobile })
   if (mobile) await call('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })

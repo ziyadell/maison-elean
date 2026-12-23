@@ -96,7 +96,10 @@ h2, .h { font-weight: 400; }
 .em { display: block; padding: .06em .08em .14em 0; margin-bottom: -.12em; font-family: var(--italic); font-size: clamp(66px, 10.4vw, 204px); line-height: .92; letter-spacing: -.026em; margin-left: -.035em; }
 .copy { position: absolute; left: var(--edge); }
 .copy p { max-width: 31ch; margin-top: clamp(18px, 1.9vw, 34px); font-size: clamp(17px, 1.24vw, 22px); line-height: 1.5; text-wrap: pretty; }
-.ch { display: inline-block; will-change: filter, opacity; }
+.ch { display: inline-block; position: relative; }
+.ch i { font-style: inherit; display: inline-block; will-change: opacity; }
+/* the letter out of focus. it is drawn once and only fades, a live blur would be rebuilt on every frame */
+.ch .soft { position: absolute; left: 0; top: 0; opacity: 0; -webkit-text-fill-color: transparent; text-shadow: 0 0 .22em currentColor, 0 0 .5em currentColor; }
 
 /* hero */
 .hero { position: absolute; inset: auto var(--edge) clamp(26px, 4.6vw, 74px); display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; }

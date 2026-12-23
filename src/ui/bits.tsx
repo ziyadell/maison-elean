@@ -9,7 +9,7 @@ export const Mark = ({ className }: { className?: string }) => <span className={
 
 export function Chars({ children }: { children: string }) {
   return (<><span className="sr">{children}</span><span aria-hidden="true">{children.split(' ').map((w, i) => (
-    <span key={i} style={{ whiteSpace: 'nowrap', display: 'inline-block' }}>{[...w].map((c, k) => <span className="ch" key={k}>{c}</span>)}{i < children.split(' ').length - 1 ? '\u00a0' : ''}</span>
+    <span key={i} style={{ whiteSpace: 'nowrap', display: 'inline-block' }}>{[...w].map((c, k) => <span className="ch" key={k}><i className="soft">{c}</i><i className="crisp">{c}</i></span>)}{i < children.split(' ').length - 1 ? '\u00a0' : ''}</span>
   ))}</span></>)
 }
 

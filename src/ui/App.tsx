@@ -90,7 +90,8 @@ export function App() {
           if (phaseRef.current !== 'site') enter(true)
           if (round < 2) setTimeout(() => !dead && setRound(round + 1), 900); else setFlat(true)
         }, { once: true })
-        await e.load(base, draw); await document.fonts.ready
+        await e.load(base, draw, direct); await document.fonts.ready
+        e.glass.catch((err) => { if (dead) return; console.error(err); reel.current?.kill(); x.current?.stop(); setFlat(true); if (phaseRef.current !== 'site') enter(true) })
         if (dead) return
         e.listener = { onFocus: setFocus, onHover: (h) => tipFor(h), onTurn: (d) => { const b = document.querySelector('.turnbar'); b?.setAttribute('aria-valuenow', String(d)); b?.setAttribute('aria-valuetext', d ? `Turned ${Math.abs(d)} degrees ${d > 0 ? 'right' : 'left'}` : 'Facing you') }, onStir: (v) => sound.current?.stir(v, /flacon|silk|scent|signature/.test(place.current.id) ? 1 : 0.45), onTouch: (k, s) => sound.current?.touch(k, s) }
         if (import.meta.env.DEV) Object.assign(window, { x: e, lenis: lenis.current, ST: ScrollTrigger })
@@ -113,7 +114,8 @@ export function App() {
     openingWords(tl, words.current!); reel.current = tl
     setPhase('opening'); e.start(); tl.play(0)
   }
-  const skip = useCallback(() => { const t = reel.current; if (t && phaseRef.current === 'opening') { if (t.time() < 8.1) gsap.to(t, { timeScale: 5, duration: 0.3 }); else gsap.to(t, { timeScale: 2, duration: 0.2 }) } }, [])
+  const [hold, setHold] = useState(false)
+  const skip = useCallback(() => { const t = reel.current; if (t && phaseRef.current === 'opening') { setHold(!x.current?.glassReady); if (t.time() < 8.1) gsap.to(t, { timeScale: 5, duration: 0.3 }); else gsap.to(t, { timeScale: 2, duration: 0.2 }) } }, [])
   const replay = useCallback(async () => {
     const e = x.current; if (!e || jumping.current) return
     e.setFocus(null); jumping.current = true; lenis.current?.stop()
@@ -126,7 +128,7 @@ export function App() {
   useEffect(() => {
     const l = calm ? null : new Lenis({ lerp: 0.105, wheelMultiplier: 0.9, anchors: false, autoRaf: false }); lenis.current = l; l?.stop()
     l?.on('scroll', ScrollTrigger.update)
-    const undo = calm ? undefined : reveals(main.current!)
+    const undo = calm ? undefined : reveals(main.current!, light)
     let sag = 0, sagV = 0, was = scrollY, dimT = 0, shown = -1
     const tick = (_t: number, ms: number) => {
       l?.raf(performance.now())
@@ -238,7 +240,7 @@ export function App() {
         </div>
         <div className="caption"><img src={`${base}images/Botanical-Seal.svg`} alt="" />Papaver rhoeas</div>
       </div>
-      {phase === 'opening' && <div className="skip"><Line onClick={skip}>Skip the opening</Line></div>}
+      {phase === 'opening' && <div className="skip"><Line onClick={skip}>{hold ? 'One moment' : 'Skip the opening'}</Line></div>}
 
       <main ref={main} className={site && !focus && /flacon|object|scent|signature/.test(current) ? 'turn' : ''} style={{ visibility: phase === 'load' ? 'hidden' : 'visible' }}>
         <section id="flacon" style={{ '--vh': chapters[0].vh } as React.CSSProperties} aria-label="The flacon">
